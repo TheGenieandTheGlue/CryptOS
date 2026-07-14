@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radar de Proyecciones</title>
+  <style>@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap");</style>
+  <style>
+/* ============================================================
+   RADAR DE PROYECCIONES — Sistema visual
+   Concepto: panel de instrumentos de observatorio de mercado.
+   El dorado solo aparece cuando hay señal fuerte.
+   ============================================================ */
+
+:root {
+  --bg: #0a0c11;
+  --surface: #11141c;
+  --surface-2: #171b25;
+  --line: #232939;
+  --line-soft: #1a1f2c;
+  --text: #e8eaf0;
+  --text-dim: #8a92a6;
+  --text-faint: #5c6478;
+  --up: #45d6a4;
+  --up-soft: rgba(69, 214, 164, 0.12);
+  --down: #f26d6d;
+  --down-soft: rgba(242, 109, 109, 0.12);
+  --neutral: #7e8aa3;
+  --neutral-soft: rgba(126, 138, 163, 0.12);
+  --gold: #d9b96c;
+  --gold-soft: rgba(217, 185, 108, 0.10);
+  --radius: 14px;
+  --font-display: 'Archivo', sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-data: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+/* ---------- Cabecera ---------- */
+
+.topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 28px 32px 0;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text);
+  margin: 0;
+}
+.wordmark span { color: var(--text-faint); }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-data);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.live-dot {
+  display: inline-block;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--up);
+  margin-right: 6px;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+.live-dot.stale { background: var(--neutral); animation: none; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.btn-refresh {
+  font-family: var(--font-data);
+  font-size: 11.5px;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+.btn-refresh:hover { color: var(--text); border-color: var(--text-faint); }
+.btn-refresh:disabled { opacity: 0.45; cursor: default; }
+.btn-refresh:focus-visible,
+.card-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- Grid de tarjetas ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 18px;
+  padding: 24px 32px 12px;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+/* ---------- Tarjeta de activo ---------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 22px 22px 14px;
+  transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+}
+.card:hover {
+  border-color: var(--line);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+/* Señal fuerte: el único momento dorado de la interfaz */
+.card.fuerte {
+  border-color: rgba(217, 185, 108, 0.45);
+  box-shadow: 0 0 0 1px rgba(217, 185, 108, 0.18), 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.asset-name { min-width: 0; }
+.asset-name h2 {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+.asset-name .symbol {
+  font-family: var(--font-data);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--text-faint);
+  text-transform: uppercase;
+}
+
+.price-block { text-align: right; }
+.price {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.chip-24h {
+  display: inline-block;
+  margin-top: 4px;
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+}
+.chip-24h.up { color: var(--up); background: var(--up-soft); }
+.chip-24h.down { color: var(--down); background: var(--down-soft); }
+
+/* ---------- Anillo de consenso ---------- */
+
+.consensus-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 18px 0 6px;
+}
+
+.ring { flex-shrink: 0; }
+.ring svg { display: block; }
+.ring-seg {
+  fill: none;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  transition: stroke-width 0.18s ease, opacity 0.18s ease;
+  cursor: pointer;
+}
+.ring-seg:hover, .ring-seg.hl { stroke-width: 9; }
+.ring.dimmed .ring-seg:not(.hl) { opacity: 0.3; }
+
+.ring-center-label {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  fill: var(--text);
+  text-anchor: middle;
+}
+.ring-center-count {
+  font-family: var(--font-data);
+  font-size: 9.5px;
+  fill: var(--text-faint);
+  text-anchor: middle;
+}
+
+.consensus-meta { min-width: 0; }
+.consensus-tally {
+  display: flex;
+  gap: 14px;
+  font-family: var(--font-data);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.tally-up { color: var(--up); }
+.tally-down { color: var(--down); }
+.tally-neutral { color: var(--neutral); }
+
+.consensus-note {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+.tag-fuerte {
+  display: inline-block;
+  margin-top: 8px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  background: var(--gold-soft);
+  border: 1px solid rgba(217, 185, 108, 0.3);
+  padding: 3.5px 10px;
+  border-radius: 999px;
+}
+
+/* ---------- Desglose expandible ---------- */
+
+.card-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--line-soft);
+  margin-top: 12px;
+  padding: 11px 2px 9px;
+  color: var(--text-faint);
+  font-family: var(--font-data);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+.card-toggle:hover { color: var(--text-dim); }
+.card-toggle .chev { transition: transform 0.25s ease; font-size: 10px; }
+.card-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+.breakdown {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.32s ease;
+}
+.breakdown > div { overflow: hidden; }
+.breakdown.open { grid-template-rows: 1fr; }
+
+.indicator-row {
+  display: flex;
+  gap: 12px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--line-soft);
+  transition: background 0.18s ease;
+  border-radius: 6px;
+}
+.indicator-row:first-child { border-top: none; }
+.indicator-row.hl { background: var(--surface-2); }
+
+.vote-pill {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 2px;
+  font-family: var(--font-data);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 2.5px 8px;
+  border-radius: 5px;
+  width: 62px;
+  text-align: center;
+}
+.vote-pill.alcista { color: var(--up); background: var(--up-soft); }
+.vote-pill.bajista { color: var(--down); background: var(--down-soft); }
+.vote-pill.neutral { color: var(--neutral); background: var(--neutral-soft); }
+
+.indicator-body { min-width: 0; }
+.indicator-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.indicator-value {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.indicator-text {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 2px 0 0;
+}
+
+/* ---------- Estados: carga y error ---------- */
+
+.card.skeleton { pointer-events: none; }
+.sk-line {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, #1d2230 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  margin: 10px 0;
+}
+.sk-line.w40 { width: 40%; } .sk-line.w70 { width: 70%; } .sk-line.w55 { width: 55%; }
+.sk-ring { width: 96px; height: 96px; border-radius: 50%; border: 6px solid var(--surface-2); margin: 14px 0; }
+
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+.card.error-card { border-color: rgba(242, 109, 109, 0.3); }
+.error-msg { color: var(--down); font-size: 12.5px; }
+.btn-retry {
+  margin-top: 10px;
+  font-family: var(--font-data);
+  font-size: 11px;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.btn-retry:hover { color: var(--text); }
+
+.banner-error {
+  max-width: 1240px;
+  margin: 16px auto 0;
+  padding: 0 32px;
+}
+.banner-error > div {
+  background: var(--down-soft);
+  border: 1px solid rgba(242, 109, 109, 0.3);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+}
+
+/* ---------- Pie ---------- */
+
+.disclaimer {
+  max-width: 1240px;
+  margin: 4px auto 36px;
+  padding: 0 32px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+}
+
+/* ---------- Accesibilidad y responsive ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@media (max-width: 480px) {
+  .topbar, .grid, .disclaimer, .banner-error { padding-left: 18px; padding-right: 18px; }
+  .grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- Gestión de activos ---------- */
+
+.card { position: relative; }
+
+.card-x {
+  position: absolute;
+  top: 8px; right: 10px;
+  width: 24px; height: 24px;
+  border: none;
+  background: none;
+  color: var(--text-faint);
+  font-size: 16px;
+  line-height: 1;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+.card:hover .card-x, .card-x:focus-visible { opacity: 1; }
+.card-x:hover { color: var(--down); background: var(--down-soft); }
+.card-x:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+.add-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-style: dashed;
+  border-color: var(--line);
+  background: transparent;
+  min-height: 180px;
+}
+.add-card:hover { transform: none; box-shadow: none; border-color: var(--text-faint); }
+
+.add-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  font-family: var(--font-data);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 24px 0;
+  transition: color 0.18s ease;
+}
+.add-open:hover { color: var(--text-dim); }
+.add-open:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
+.add-plus { font-size: 26px; line-height: 1; }
+
+.search-input {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color 0.18s ease;
+}
+.search-input:focus { border-color: var(--text-faint); }
+.search-input::placeholder { color: var(--text-faint); }
+
+.search-results { margin-top: 8px; max-height: 240px; overflow-y: auto; }
+
+.search-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+.search-item:hover:not(:disabled) { background: var(--surface-2); }
+.search-item:disabled { opacity: 0.45; cursor: default; }
+.search-item img { border-radius: 50%; flex-shrink: 0; }
+.si-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si-symbol { font-family: var(--font-data); font-size: 10.5px; color: var(--text-faint); text-transform: uppercase; }
+.si-right { margin-left: auto; font-family: var(--font-data); font-size: 10.5px; color: var(--text-faint); }
+
+.search-hint { padding: 10px 4px; font-size: 12.5px; color: var(--text-dim); }
+.search-hint.err { color: var(--down); }
+
+/* ---------- Registro de señales ---------- */
+
+.btn-registrar {
+  display: block;
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  background: var(--gold-soft);
+  border: 1px solid rgba(217, 185, 108, 0.4);
+  border-radius: 9px;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.btn-registrar:hover { background: rgba(217, 185, 108, 0.2); }
+.btn-registrar:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.btn-registrar-quiet {
+  width: 100%;
+  background: none;
+  border: none;
+  border-top: 1px solid var(--line-soft);
+  margin-top: 4px;
+  padding: 10px 2px 4px;
+  color: var(--text-faint);
+  font-family: var(--font-data);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+.btn-registrar-quiet:hover { color: var(--gold); }
+.btn-registrar-quiet:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 6, 10, 0.72);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 50;
+}
+
+.modal {
+  width: min(640px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.modal-head h3 {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+.modal-close {
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+.modal-close:hover { color: var(--text); }
+.modal-close:focus-visible { outline: 2px solid var(--gold); }
+
+.modal-hint { font-size: 12.5px; color: var(--text-dim); margin: 0 0 12px; }
+.modal-hint strong { color: var(--text); font-weight: 600; }
+
+.modal-text {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--font-data);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 12px 14px;
+  resize: vertical;
+  outline: none;
+}
+.modal-text:focus { border-color: var(--text-faint); }
+
+.modal-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+.btn-copy {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bg);
+  background: var(--gold);
+  border: none;
+  border-radius: 9px;
+  padding: 9px 18px;
+  cursor: pointer;
+  transition: filter 0.18s ease;
+}
+.btn-copy:hover { filter: brightness(1.08); }
+.btn-copy:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="wordmark">Radar <span>de</span> Proyecciones</h1>
+    <div class="status">
+      <span><span class="live-dot stale" id="live-dot"></span><span id="status-text">Iniciando…</span></span>
+      <button class="btn-refresh" id="btn-refresh">Actualizar</button>
+    </div>
+  </header>
+
+  <div class="banner-error" id="banner-error"></div>
+
+  <main class="grid" id="grid"></main>
+
+  <p class="disclaimer">
+    Lectura automática de indicadores técnicos con datos de CoinGecko.
+    No constituye asesoría financiera ni recomendación de compra o venta — la decisión siempre es tuya.
+  </p>
+
+  <script>
+/* ============================================================
+   RADAR DE PROYECCIONES — Motor de indicadores técnicos
+   Funciones puras: reciben arrays de cierres/volúmenes diarios
+   (orden cronológico, el último elemento es el más reciente)
+   y devuelven valores + "votos" (alcista / bajista / neutral).
+   ============================================================ */
+
+const Indicators = (() => {
+
+  // ---------- Utilidades base ----------
+
+  function sma(values, period) {
+    if (values.length < period) return null;
+    const slice = values.slice(-period);
+    return slice.reduce((a, b) => a + b, 0) / period;
+  }
+
+  // Serie SMA completa (null donde no hay suficientes datos)
+  function smaSeries(values, period) {
+    const out = new Array(values.length).fill(null);
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) {
+      sum += values[i];
+      if (i >= period) sum -= values[i - period];
+      if (i >= period - 1) out[i] = sum / period;
+    }
+    return out;
+  }
+
+  // Serie EMA (semilla = SMA de los primeros `period` valores)
+  function emaSeries(values, period) {
+    const out = new Array(values.length).fill(null);
+    if (values.length < period) return out;
+    const k = 2 / (period + 1);
+    let ema = values.slice(0, period).reduce((a, b) => a + b, 0) / period;
+    out[period - 1] = ema;
+    for (let i = period; i < values.length; i++) {
+      ema = values[i] * k + ema * (1 - k);
+      out[i] = ema;
+    }
+    return out;
+  }
+
+  function stdDev(values) {
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    const variance = values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length;
+    return Math.sqrt(variance);
+  }
+
+  // ---------- RSI (14) — suavizado de Wilder ----------
+
+  function rsi(closes, period = 14) {
+    if (closes.length < period + 1) return null;
+    let gains = 0, losses = 0;
+    for (let i = 1; i <= period; i++) {
+      const d = closes[i] - closes[i - 1];
+      if (d > 0) gains += d; else losses -= d;
+    }
+    let avgGain = gains / period;
+    let avgLoss = losses / period;
+    for (let i = period + 1; i < closes.length; i++) {
+      const d = closes[i] - closes[i - 1];
+      avgGain = (avgGain * (period - 1) + Math.max(d, 0)) / period;
+      avgLoss = (avgLoss * (period - 1) + Math.max(-d, 0)) / period;
+    }
+    if (avgLoss === 0) return 100;
+    return 100 - 100 / (1 + avgGain / avgLoss);
+  }
+
+  // ---------- MACD (12, 26, señal 9) ----------
+
+  function macd(closes) {
+    if (closes.length < 26 + 9) return null;
+    const e12 = emaSeries(closes, 12);
+    const e26 = emaSeries(closes, 26);
+    const line = [];
+    for (let i = 25; i < closes.length; i++) line.push(e12[i] - e26[i]);
+    const signal = emaSeries(line, 9);
+    const last = line.length - 1;
+    return {
+      macd: line[last],
+      signal: signal[last],
+      hist: line[last] - signal[last],
+      prevHist: line[last - 1] - signal[last - 1], // para detectar cruce reciente
+    };
+  }
+
+  // ---------- Cruce de medias 50 / 200 ----------
+
+  function movingAverageCross(closes, lookback = 10) {
+    if (closes.length < 200) return null;
+    const s50 = smaSeries(closes, 50);
+    const s200 = smaSeries(closes, 200);
+    const last = closes.length - 1;
+    const diffNow = s50[last] - s200[last];
+    // ¿Hubo cruce dentro de los últimos `lookback` días?
+    let recentCross = null;
+    for (let i = last; i > last - lookback && i > 0; i--) {
+      if (s50[i - 1] === null || s200[i - 1] === null) break;
+      const prev = s50[i - 1] - s200[i - 1];
+      const curr = s50[i] - s200[i];
+      if (prev <= 0 && curr > 0) { recentCross = 'golden'; break; }
+      if (prev >= 0 && curr < 0) { recentCross = 'death'; break; }
+    }
+    return { sma50: s50[last], sma200: s200[last], diffNow, recentCross };
+  }
+
+  // ---------- Bandas de Bollinger (20, 2σ) ----------
+
+  function bollinger(closes, period = 20, mult = 2) {
+    if (closes.length < period) return null;
+    const slice = closes.slice(-period);
+    const mid = slice.reduce((a, b) => a + b, 0) / period;
+    const sd = stdDev(slice);
+    const upper = mid + mult * sd;
+    const lower = mid - mult * sd;
+    const price = closes[closes.length - 1];
+    // %B: posición del precio dentro de las bandas (0 = banda inferior, 1 = superior)
+    const pctB = (price - lower) / (upper - lower);
+    return { upper, mid, lower, price, pctB };
+  }
+
+  // ---------- Volumen relativo vs promedio 20 días ----------
+
+  function relativeVolume(volumes, closes, period = 20) {
+    if (volumes.length < period + 1) return null;
+    const lastVol = volumes[volumes.length - 1];
+    const avg = volumes.slice(-(period + 1), -1).reduce((a, b) => a + b, 0) / period;
+    const ratio = lastVol / avg;
+    const priceChange = closes[closes.length - 1] - closes[closes.length - 2];
+    return { ratio, avg, lastVol, priceDir: Math.sign(priceChange) };
+  }
+
+  // ---------- Estocástico (14, 3) sobre cierres ----------
+  // Nota: CoinGecko no da máximos/mínimos intradía en este endpoint,
+  // así que se calcula sobre cierres diarios (aproximación estándar).
+
+  function stochastic(closes, period = 14, smooth = 3) {
+    if (closes.length < period + smooth - 1) return null;
+    const kSeries = [];
+    for (let j = smooth - 1; j >= 0; j--) {
+      const end = closes.length - j;
+      const window = closes.slice(end - period, end);
+      const hi = Math.max(...window), lo = Math.min(...window);
+      const c = closes[end - 1];
+      kSeries.push(hi === lo ? 50 : ((c - lo) / (hi - lo)) * 100);
+    }
+    const k = kSeries[kSeries.length - 1];
+    const d = kSeries.reduce((a, b) => a + b, 0) / smooth;
+    return { k, d };
+  }
+
+  // ---------- ROC — Rate of Change (10 días) ----------
+
+  function roc(closes, period = 10) {
+    if (closes.length < period + 1) return null;
+    const prev = closes[closes.length - 1 - period];
+    return (closes[closes.length - 1] / prev - 1) * 100;
+  }
+
+  // ---------- Sistema de votos ----------
+  // Cada voto: { id, nombre, voto: 'alcista'|'bajista'|'neutral', valor, texto }
+
+  const fmt = (n, d = 2) => n === null || n === undefined ? '—'
+    : n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+
+  function voteRSI(closes) {
+    const v = rsi(closes);
+    if (v === null) return null;
+    let voto = 'neutral', texto = `RSI en ${fmt(v, 1)} — zona neutral, sin presión extrema.`;
+    if (v > 70) { voto = 'bajista'; texto = `RSI en ${fmt(v, 1)} — sobrecomprado, los indicadores sugieren posible corrección.`; }
+    else if (v < 30) { voto = 'alcista'; texto = `RSI en ${fmt(v, 1)} — sobrevendido, los indicadores sugieren posible rebote.`; }
+    else if (v > 60) { texto = `RSI en ${fmt(v, 1)} — momentum positivo pero aún no sobrecomprado.`; }
+    else if (v < 40) { texto = `RSI en ${fmt(v, 1)} — momentum débil pero aún no sobrevendido.`; }
+    return { id: 'rsi', nombre: 'RSI (14)', voto, valor: fmt(v, 1), texto };
+  }
+
+  function voteMACD(closes) {
+    const m = macd(closes);
+    if (!m) return null;
+    let voto, texto;
+    const crossedUp = m.prevHist <= 0 && m.hist > 0;
+    const crossedDown = m.prevHist >= 0 && m.hist < 0;
+    if (crossedUp) { voto = 'alcista'; texto = 'MACD acaba de cruzar por encima de su señal — cruce alcista fresco.'; }
+    else if (crossedDown) { voto = 'bajista'; texto = 'MACD acaba de cruzar por debajo de su señal — cruce bajista fresco.'; }
+    else if (m.hist > 0) { voto = 'alcista'; texto = 'MACD por encima de su línea de señal — momentum alcista vigente.'; }
+    else if (m.hist < 0) { voto = 'bajista'; texto = 'MACD por debajo de su línea de señal — momentum bajista vigente.'; }
+    else { voto = 'neutral'; texto = 'MACD pegado a su línea de señal — sin dirección clara.'; }
+    return { id: 'macd', nombre: 'MACD (12/26/9)', voto, valor: `hist ${fmt(m.hist, 2)}`, texto };
+  }
+
+  function voteMACross(closes) {
+    const c = movingAverageCross(closes);
+    if (!c) return null;
+    let voto, texto;
+    if (c.recentCross === 'golden') { voto = 'alcista'; texto = 'Golden cross reciente: la media de 50 cruzó por encima de la de 200.'; }
+    else if (c.recentCross === 'death') { voto = 'bajista'; texto = 'Death cross reciente: la media de 50 cruzó por debajo de la de 200.'; }
+    else if (c.diffNow > 0) { voto = 'alcista'; texto = 'SMA 50 por encima de SMA 200 — estructura de tendencia alcista de fondo.'; }
+    else { voto = 'bajista'; texto = 'SMA 50 por debajo de SMA 200 — estructura de tendencia bajista de fondo.'; }
+    return { id: 'macross', nombre: 'Medias 50/200', voto, valor: `50: ${fmt(c.sma50, 0)} · 200: ${fmt(c.sma200, 0)}`, texto };
+  }
+
+  function voteBollinger(closes) {
+    const b = bollinger(closes);
+    if (!b) return null;
+    let voto = 'neutral', texto = `Precio dentro de las bandas (%B ${fmt(b.pctB, 2)}) — rango normal.`;
+    if (b.pctB >= 1) { voto = 'bajista'; texto = `Precio en/sobre la banda superior (%B ${fmt(b.pctB, 2)}) — extendido al alza, posible reversión a la media.`; }
+    else if (b.pctB <= 0) { voto = 'alcista'; texto = `Precio en/bajo la banda inferior (%B ${fmt(b.pctB, 2)}) — extendido a la baja, posible reversión a la media.`; }
+    else if (b.pctB > 0.85) { texto = `Precio acercándose a la banda superior (%B ${fmt(b.pctB, 2)}).`; }
+    else if (b.pctB < 0.15) { texto = `Precio acercándose a la banda inferior (%B ${fmt(b.pctB, 2)}).`; }
+    return { id: 'bollinger', nombre: 'Bollinger (20, 2σ)', voto, valor: `%B ${fmt(b.pctB, 2)}`, texto };
+  }
+
+  function voteVolume(volumes, closes) {
+    const v = relativeVolume(volumes, closes);
+    if (!v) return null;
+    let voto = 'neutral', texto;
+    const alto = v.ratio >= 1.5, bajo = v.ratio <= 0.6;
+    if (alto && v.priceDir > 0) { voto = 'alcista'; texto = `Volumen ${fmt(v.ratio, 1)}× el promedio de 20 días con precio subiendo — el movimiento tiene respaldo.`; }
+    else if (alto && v.priceDir < 0) { voto = 'bajista'; texto = `Volumen ${fmt(v.ratio, 1)}× el promedio de 20 días con precio bajando — la caída tiene respaldo.`; }
+    else if (bajo) { texto = `Volumen apenas ${fmt(v.ratio, 1)}× el promedio — el movimiento actual tiene poca convicción.`; }
+    else { texto = `Volumen ${fmt(v.ratio, 1)}× el promedio de 20 días — actividad normal, no confirma ni contradice.`; }
+    return { id: 'volumen', nombre: 'Volumen relativo (20d)', voto, valor: `${fmt(v.ratio, 2)}×`, texto };
+  }
+
+  function voteStochastic(closes) {
+    const s = stochastic(closes);
+    if (!s) return null;
+    let voto = 'neutral', texto;
+    if (s.k > 80) { voto = 'bajista'; texto = `Estocástico %K en ${fmt(s.k, 0)} — sobrecomprado, el precio está pegado a sus máximos de 14 días.`; }
+    else if (s.k < 20) { voto = 'alcista'; texto = `Estocástico %K en ${fmt(s.k, 0)} — sobrevendido, el precio está pegado a sus mínimos de 14 días.`; }
+    else if (s.k > s.d) { texto = `Estocástico %K (${fmt(s.k, 0)}) por encima de %D — inclinación positiva dentro del rango.`; }
+    else { texto = `Estocástico %K (${fmt(s.k, 0)}) por debajo de %D — inclinación negativa dentro del rango.`; }
+    return { id: 'stoch', nombre: 'Estocástico (14,3)', voto, valor: `%K ${fmt(s.k, 0)} · %D ${fmt(s.d, 0)}`, texto };
+  }
+
+  function voteROC(closes) {
+    const r = roc(closes);
+    if (r === null) return null;
+    let voto = 'neutral', texto = `ROC de ${fmt(r, 1)}% en 10 días — momentum plano.`;
+    if (r > 5) { voto = 'alcista'; texto = `Precio subió ${fmt(r, 1)}% en 10 días — momentum positivo claro.`; }
+    else if (r < -5) { voto = 'bajista'; texto = `Precio cayó ${fmt(Math.abs(r), 1)}% en 10 días — momentum negativo claro.`; }
+    else if (r > 2) { texto = `ROC de +${fmt(r, 1)}% en 10 días — leve inclinación al alza, aún dentro del ruido.`; }
+    else if (r < -2) { texto = `ROC de ${fmt(r, 1)}% en 10 días — leve inclinación a la baja, aún dentro del ruido.`; }
+    return { id: 'roc', nombre: 'ROC (10d)', voto, valor: `${r >= 0 ? '+' : ''}${fmt(r, 1)}%`, texto };
+  }
+
+  // ---------- Análisis completo de un activo ----------
+
+  function analyze(closes, volumes) {
+    const votes = [
+      voteRSI(closes),
+      voteMACD(closes),
+      voteMACross(closes),
+      voteBollinger(closes),
+      voteVolume(volumes, closes),
+      voteStochastic(closes),
+      voteROC(closes),
+    ].filter(Boolean);
+
+    const count = { alcista: 0, bajista: 0, neutral: 0 };
+    votes.forEach(v => count[v.voto]++);
+
+    // Consenso proporcional: mayoría = más de la mitad; fuerte = ≥70% alineados
+    const n = votes.length;
+    const mayoria = Math.floor(n / 2) + 1;      // 4 de 7
+    const umbralFuerte = Math.ceil(n * 0.7);    // 5 de 7
+
+    let consenso = 'mixto';
+    if (count.alcista >= mayoria) consenso = 'alcista';
+    else if (count.bajista >= mayoria) consenso = 'bajista';
+    else if (count.neutral >= mayoria) consenso = 'neutral';
+
+    const fuerte = count.alcista >= umbralFuerte || count.bajista >= umbralFuerte;
+
+    return { votes, count, consenso, fuerte };
+  }
+
+  return { sma, smaSeries, emaSeries, rsi, macd, movingAverageCross, bollinger, relativeVolume, stochastic, roc, analyze };
+})();
+
+// Soporte para tests en Node (no afecta al navegador)
+if (typeof module !== 'undefined') module.exports = Indicators;
+
+</script>
+  <script>
+/* ============================================================
+   RADAR DE PROYECCIONES — Capa de datos (CoinGecko público)
+   Sin API key. El plan gratuito (~5-15 req/min) a veces corta
+   la conexión en vez de responder 429, así que: reintento con
+   pausa + caché como respaldo si la API no responde.
+   ============================================================ */
+
+const MarketData = (() => {
+  const BASE = 'https://api.coingecko.com/api/v3';
+  const cache = new Map();          // key → { ts, data } (nunca se borra: sirve de respaldo)
+  const CACHE_TTL = 5 * 60 * 1000;  // 5 minutos de frescura
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  let servedStale = false; // ¿la última carga usó datos vencidos como respaldo?
+
+  const MSG_LIMIT = 'CoinGecko no respondió — casi siempre es el límite de peticiones del plan gratuito. Espera ~1 minuto y presiona Actualizar.';
+
+  async function tryFetch(url) {
+    let res;
+    try {
+      res = await fetch(url);
+    } catch (e) {
+      // Error de red: con CoinGecko suele ser throttling que corta la conexión
+      throw new Error(MSG_LIMIT);
+    }
+    if (res.status === 429) throw new Error(MSG_LIMIT);
+    if (!res.ok) throw new Error(`CoinGecko respondió ${res.status}. Intenta de nuevo en un momento.`);
+    return res.json();
+  }
+
+  async function fetchJSON(url, cacheKey) {
+    const hit = cache.get(cacheKey);
+    if (hit && Date.now() - hit.ts < CACHE_TTL) return hit.data;
+
+    let lastErr;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const data = await tryFetch(url);
+        cache.set(cacheKey, { ts: Date.now(), data });
+        return data;
+      } catch (e) {
+        lastErr = e;
+        if (attempt === 0) await sleep(1800); // un reintento con pausa
+      }
+    }
+    // Respaldo: datos vencidos son mejores que pantalla vacía
+    if (hit) { servedStale = true; return hit.data; }
+    throw lastErr;
+  }
+
+  /** Precio actual, cambio 24h — una sola llamada para todos los activos */
+  async function getMarkets(ids) {
+    const url = `${BASE}/coins/markets?vs_currency=usd&ids=${ids.join(',')}&price_change_percentage=24h`;
+    return fetchJSON(url, `markets:${ids.slice().sort().join(',')}`);
+  }
+
+  /** Histórico diario (~365 puntos, suficiente para SMA 200) */
+  async function getHistory(id) {
+    const url = `${BASE}/coins/${id}/market_chart?vs_currency=usd&days=365`;
+    const raw = await fetchJSON(url, `history:${id}`);
+    if (!raw.prices || raw.prices.length < 210) {
+      throw new Error(`Histórico insuficiente para ${id} (se necesitan ~200 días para las medias largas).`);
+    }
+    return {
+      closes: raw.prices.map(p => p[1]),
+      volumes: raw.total_volumes.map(v => v[1]),
+    };
+  }
+
+  /** Búsqueda de monedas por nombre o símbolo (para agregar activos) */
+  async function searchCoins(query) {
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const url = `${BASE}/search?query=${encodeURIComponent(q)}`;
+    const raw = await fetchJSON(url, `search:${q.toLowerCase()}`);
+    return (raw.coins || []).slice(0, 8).map(c => ({
+      id: c.id, name: c.name, symbol: c.symbol, thumb: c.thumb, rank: c.market_cap_rank,
+    }));
+  }
+
+  /** Carga completa del radar, espaciando llamadas para respetar el rate limit */
+  async function loadAssets(ids, onProgress = () => {}) {
+    servedStale = false;
+    onProgress('Cargando precios actuales…');
+    const markets = await getMarkets(ids);
+    const byId = Object.fromEntries(markets.map(m => [m.id, m]));
+
+    const results = [];
+    for (const id of ids) {
+      onProgress(`Cargando histórico de ${byId[id]?.name || id}…`);
+      try {
+        const history = await getHistory(id);
+        results.push({ id, market: byId[id] || null, history, error: null });
+      } catch (e) {
+        results.push({ id, market: byId[id] || null, history: null, error: e.message });
+      }
+      if (ids.indexOf(id) < ids.length - 1) await sleep(1500);
+    }
+    return results;
+  }
+
+  /** ¿La última carga tuvo que usar caché vencida como respaldo? */
+  function wasStale() { return servedStale; }
+
+  return { getMarkets, getHistory, loadAssets, searchCoins, wasStale };
+})();
+
+if (typeof module !== 'undefined') module.exports = MarketData;
+
+</script>
+  <script>
+/* ============================================================
+   RADAR DE PROYECCIONES — Registro de señales
+   Genera texto pre-llenado en el formato del log de decisiones
+   (Notion): fecha, decisión, activo, categoría, rationale,
+   expectativa, resultado. La decisión y la expectativa quedan
+   en blanco a propósito: esas son del humano, no del radar.
+   ============================================================ */
+
+const Registro = (() => {
+  const CONSENSO_LABEL = { alcista: 'alcista', bajista: 'bajista', neutral: 'neutral', mixto: 'mixta' };
+
+  function buildTexto(r, a) {
+    const fecha = new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD local
+    const precio = r.market.current_price;
+    const precioFmt = precio >= 1000
+      ? '$' + precio.toLocaleString('en-US', { maximumFractionDigits: 0 })
+      : '$' + precio.toLocaleString('en-US', { maximumFractionDigits: 2 });
+    const chg = r.market.price_change_percentage_24h ?? 0;
+    const n = a.votes.length;
+
+    // Rationale: primero los votos de la dirección dominante, luego el resto
+    const dominante = a.count.alcista > a.count.bajista ? 'alcista'
+      : a.count.bajista > a.count.alcista ? 'bajista' : null;
+    const orden = { [dominante || '']: 0, alcista: 1, bajista: 1, neutral: 2 };
+    const votosOrdenados = [...a.votes].sort((x, y) => (orden[x.voto] ?? 3) - (orden[y.voto] ?? 3));
+    const lineas = votosOrdenados.map(v => `  • [${v.voto}] ${v.nombre} (${v.valor}): ${v.texto}`);
+
+    let resumen;
+    if (a.fuerte) {
+      const c = Math.max(a.count.alcista, a.count.bajista);
+      resumen = `SEÑAL FUERTE: ${c} de ${n} indicadores alineados en dirección ${dominante}.`;
+    } else if (a.consenso === 'mixto') {
+      resumen = `Lectura mixta: ${a.count.alcista} alcistas / ${a.count.bajista} bajistas / ${a.count.neutral} neutrales — sin consenso.`;
+    } else {
+      resumen = `Consenso ${CONSENSO_LABEL[a.consenso]}: ${a.count.alcista} alcistas / ${a.count.bajista} bajistas / ${a.count.neutral} neutrales.`;
+    }
+
+    return [
+      `Fecha: ${fecha}`,
+      `Decisión: `,
+      `Activo: ${r.market.name} (${r.market.symbol.toUpperCase()}) — ${precioFmt} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% 24h)`,
+      `Categoría: Crypto`,
+      `Rationale (técnico, Radar de Proyecciones):`,
+      `  ${resumen}`,
+      ...lineas,
+      `Expectativa: `,
+      `Resultado: (pendiente)`,
+    ].join('\n');
+  }
+
+  // ---------- Modal ----------
+
+  let backdrop, textarea, copyBtn, copyTimer;
+
+  function ensureModal() {
+    if (backdrop) return;
+    backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.hidden = true;
+    backdrop.innerHTML = `
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head">
+          <h3 id="modal-title">Registrar en tu log de decisiones</h3>
+          <button class="modal-close" aria-label="Cerrar">×</button>
+        </div>
+        <p class="modal-hint">Copia y pega en tu tabla de Notion. <strong>Decisión</strong> y <strong>Expectativa</strong> van en blanco a propósito — eso lo pones tú, el radar solo aporta el rationale técnico.</p>
+        <textarea class="modal-text" rows="15" spellcheck="false"></textarea>
+        <div class="modal-actions">
+          <button class="btn-copy">Copiar al portapapeles</button>
+        </div>
+      </div>`;
+    document.body.appendChild(backdrop);
+
+    textarea = backdrop.querySelector('.modal-text');
+    copyBtn = backdrop.querySelector('.btn-copy');
+
+    backdrop.querySelector('.modal-close').addEventListener('click', close);
+    backdrop.addEventListener('click', e => { if (e.target === backdrop) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !backdrop.hidden) close(); });
+
+    copyBtn.addEventListener('click', async () => {
+      const texto = textarea.value;
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(texto);
+        ok = true;
+      } catch (e) {
+        // Respaldo para contextos sin Clipboard API (ej. algunos file://)
+        textarea.focus();
+        textarea.select();
+        try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      }
+      copyBtn.textContent = ok ? 'Copiado ✓' : 'Selecciona el texto y copia con Ctrl+C';
+      clearTimeout(copyTimer);
+      copyTimer = setTimeout(() => { copyBtn.textContent = 'Copiar al portapapeles'; }, 2200);
+    });
+  }
+
+  function open(r, a) {
+    ensureModal();
+    textarea.value = buildTexto(r, a);
+    backdrop.hidden = false;
+    copyBtn.focus();
+  }
+
+  function close() {
+    backdrop.hidden = true;
+  }
+
+  return { open, buildTexto };
+})();
+
+if (typeof module !== 'undefined') module.exports = Registro;
+
+</script>
+  <script>
+/* ============================================================
+   RADAR DE PROYECCIONES — App (render + interacciones)
+   ============================================================ */
+
+const App = (() => {
+  const STORAGE_KEY = 'radar.activos.v1';
+  const DEFAULTS = ['bitcoin', 'ethereum', 'solana'];
+
+  const grid = document.getElementById('grid');
+  const statusEl = document.getElementById('status-text');
+  const liveDot = document.getElementById('live-dot');
+  const refreshBtn = document.getElementById('btn-refresh');
+  const bannerEl = document.getElementById('banner-error');
+
+  const VOTE_COLOR = { alcista: 'var(--up)', bajista: 'var(--down)', neutral: 'var(--neutral)' };
+  const CONSENSO_LABEL = { alcista: 'Alcista', bajista: 'Bajista', neutral: 'Neutral', mixto: 'Mixto' };
+
+  // ---------- Lista de activos (localStorage) ----------
+
+  function loadList() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (Array.isArray(raw) && raw.every(x => typeof x === 'string') && raw.length) return raw;
+    } catch (e) { /* dato corrupto → defaults */ }
+    return [...DEFAULTS];
+  }
+  function saveList() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(assets)); } catch (e) { /* modo privado */ }
+  }
+
+  let assets = loadList();
+  let lastResults = null; // última carga exitosa (para no borrar el tablero si la API falla)
+  const byIdData = new Map(); // id → { r, a } para el registro de señales
+
+  const fmtPrice = p => p >= 1000
+    ? '$' + p.toLocaleString('en-US', { maximumFractionDigits: 0 })
+    : '$' + p.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+  // ---------- Anillo de consenso (SVG) ----------
+
+  function arcPath(cx, cy, r, a0, a1) {
+    const rad = a => (a - 90) * Math.PI / 180;
+    const x0 = cx + r * Math.cos(rad(a0)), y0 = cy + r * Math.sin(rad(a0));
+    const x1 = cx + r * Math.cos(rad(a1)), y1 = cy + r * Math.sin(rad(a1));
+    const large = a1 - a0 > 180 ? 1 : 0;
+    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  }
+
+  function ringSVG(analysis) {
+    const size = 104, cx = size / 2, cy = size / 2, r = 42;
+    const n = analysis.votes.length;
+    const gap = 8, span = 360 / n - gap;
+    const segs = analysis.votes.map((v, i) => {
+      const a0 = i * (span + gap) + gap / 2;
+      return `<path class="ring-seg" data-ind="${v.id}" stroke="${VOTE_COLOR[v.voto]}"
+        d="${arcPath(cx, cy, r, a0, a0 + span)}"><title>${v.nombre}: ${v.voto}</title></path>`;
+    }).join('');
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img"
+      aria-label="Consenso ${CONSENSO_LABEL[analysis.consenso]}: ${analysis.count.alcista} alcistas, ${analysis.count.bajista} bajistas, ${analysis.count.neutral} neutrales">
+      ${segs}
+      <text class="ring-center-label" x="${cx}" y="${cy + 1}">${CONSENSO_LABEL[analysis.consenso]}</text>
+      <text class="ring-center-count" x="${cx}" y="${cy + 15}">${analysis.count.alcista}·${analysis.count.bajista}·${analysis.count.neutral}</text>
+    </svg>`;
+  }
+
+  // ---------- Tarjetas ----------
+
+  function consensusNote(a) {
+    const n = a.votes.length;
+    if (a.fuerte) {
+      const dir = a.count.alcista > a.count.bajista ? 'alcista' : 'bajista';
+      const c = Math.max(a.count.alcista, a.count.bajista);
+      return `${c} de ${n} indicadores alineados en dirección ${dir} — alineación poco frecuente. Buen momento para revisar tu tesis y registrar tu decisión.`;
+    }
+    if (a.consenso === 'alcista') return `${a.count.alcista} de ${n} indicadores apuntan al alza en este momento.`;
+    if (a.consenso === 'bajista') return `${a.count.bajista} de ${n} indicadores apuntan a la baja en este momento.`;
+    if (a.consenso === 'neutral') return `Los indicadores no muestran presión clara en ninguna dirección.`;
+    return `Los indicadores están divididos — lectura mixta, sin consenso.`;
+  }
+
+  function cardHTML(r) {
+    const removeBtn = `<button class="card-x" data-remove="${r.id}" aria-label="Quitar ${r.market?.name || r.id}" title="Quitar del radar">×</button>`;
+
+    if (r.error || !r.market) {
+      return `<article class="card error-card" data-id="${r.id}">
+        ${removeBtn}
+        <div class="card-head"><div class="asset-name"><h2>${r.market?.name || r.id}</h2></div></div>
+        <p class="error-msg">${r.error || 'Sin datos de mercado.'}</p>
+        <button class="btn-retry" data-retry="${r.id}">Reintentar</button>
+      </article>`;
+    }
+
+    const a = Indicators.analyze(r.history.closes, r.history.volumes);
+    byIdData.set(r.id, { r, a });
+    const chg = r.market.price_change_percentage_24h ?? 0;
+    const dir = chg >= 0 ? 'up' : 'down';
+
+    return `<article class="card ${a.fuerte ? 'fuerte' : ''}" data-id="${r.id}">
+      ${removeBtn}
+      <div class="card-head">
+        <div class="asset-name">
+          <h2>${r.market.name}</h2>
+          <span class="symbol">${r.market.symbol}</span>
+        </div>
+        <div class="price-block">
+          <div class="price">${fmtPrice(r.market.current_price)}</div>
+          <span class="chip-24h ${dir}">${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% · 24h</span>
+        </div>
+      </div>
+
+      <div class="consensus-row">
+        <div class="ring">${ringSVG(a)}</div>
+        <div class="consensus-meta">
+          <div class="consensus-tally">
+            <span class="tally-up">▲ ${a.count.alcista}</span>
+            <span class="tally-down">▼ ${a.count.bajista}</span>
+            <span class="tally-neutral">— ${a.count.neutral}</span>
+          </div>
+          <p class="consensus-note">${consensusNote(a)}</p>
+          ${a.fuerte ? `<span class="tag-fuerte">Señal fuerte · ${a.count.alcista > a.count.bajista ? 'alcista' : 'bajista'}</span>
+            <button class="btn-registrar" data-registrar>Registrar esta señal</button>` : ''}
+        </div>
+      </div>
+
+      <button class="card-toggle" aria-expanded="false">
+        <span>Desglose de indicadores</span><span class="chev">▼</span>
+      </button>
+      <div class="breakdown"><div>
+        ${a.votes.map(v => `
+          <div class="indicator-row" data-ind="${v.id}">
+            <span class="vote-pill ${v.voto}">${v.voto}</span>
+            <div class="indicator-body">
+              <div class="indicator-title">${v.nombre} <span class="indicator-value">${v.valor}</span></div>
+              <p class="indicator-text">${v.texto}</p>
+            </div>
+          </div>`).join('')}
+        <button class="btn-registrar-quiet" data-registrar>Registrar lectura en tu log ↗</button>
+      </div></div>
+    </article>`;
+  }
+
+  function addCardHTML() {
+    return `<article class="card add-card" id="add-card">
+      <button class="add-open" id="add-open">
+        <span class="add-plus">＋</span>
+        <span>Agregar activo</span>
+      </button>
+      <div class="search-panel" hidden>
+        <input type="text" class="search-input" id="search-input"
+          placeholder="Buscar cripto… (ej. cardano, link)" autocomplete="off" />
+        <div class="search-results" id="search-results"></div>
+      </div>
+    </article>`;
+  }
+
+  function skeletonHTML() {
+    return `<article class="card skeleton">
+      <div class="sk-line w40"></div><div class="sk-line w70"></div>
+      <div class="sk-ring"></div><div class="sk-line w55"></div>
+    </article>`;
+  }
+
+  // ---------- Interacciones de tarjeta ----------
+
+  function wireCard(card) {
+    const toggle = card.querySelector('.card-toggle');
+    const breakdown = card.querySelector('.breakdown');
+    if (toggle && breakdown) {
+      toggle.addEventListener('click', () => {
+        const open = breakdown.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+    }
+    const ring = card.querySelector('.ring');
+    card.querySelectorAll('.ring-seg').forEach(seg => {
+      seg.addEventListener('mouseenter', () => {
+        ring.classList.add('dimmed');
+        seg.classList.add('hl');
+        const row = card.querySelector(`.indicator-row[data-ind="${seg.dataset.ind}"]`);
+        if (row) row.classList.add('hl');
+        if (breakdown && !breakdown.classList.contains('open')) {
+          breakdown.classList.add('open');
+          toggle.setAttribute('aria-expanded', 'true');
+        }
+      });
+      seg.addEventListener('mouseleave', () => {
+        ring.classList.remove('dimmed');
+        seg.classList.remove('hl');
+        card.querySelectorAll('.indicator-row.hl').forEach(x => x.classList.remove('hl'));
+      });
+    });
+    const retry = card.querySelector('[data-retry]');
+    if (retry) retry.addEventListener('click', () => load());
+    card.querySelectorAll('[data-registrar]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const data = byIdData.get(card.dataset.id);
+        if (data) Registro.open(data.r, data.a);
+      });
+    });
+    const removeBtn = card.querySelector('[data-remove]');
+    if (removeBtn) removeBtn.addEventListener('click', () => {
+      assets = assets.filter(id => id !== removeBtn.dataset.remove);
+      saveList();
+      load();
+    });
+  }
+
+  // ---------- Tarjeta "agregar activo" ----------
+
+  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+  function wireAddCard() {
+    const addCard = document.getElementById('add-card');
+    if (!addCard) return;
+    const openBtn = addCard.querySelector('#add-open');
+    const panel = addCard.querySelector('.search-panel');
+    const input = addCard.querySelector('#search-input');
+    const results = addCard.querySelector('#search-results');
+
+    openBtn.addEventListener('click', () => {
+      openBtn.hidden = true;
+      panel.hidden = false;
+      input.focus();
+    });
+
+    const closePanel = () => {
+      panel.hidden = true;
+      openBtn.hidden = false;
+      input.value = '';
+      results.innerHTML = '';
+    };
+
+    input.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+
+    const doSearch = debounce(async () => {
+      const q = input.value.trim();
+      if (q.length < 2) { results.innerHTML = ''; return; }
+      results.innerHTML = `<div class="search-hint">Buscando…</div>`;
+      try {
+        const coins = await MarketData.searchCoins(q);
+        if (!coins.length) {
+          results.innerHTML = `<div class="search-hint">Sin resultados para "${q}".</div>`;
+          return;
+        }
+        results.innerHTML = coins.map(c => {
+          const ya = assets.includes(c.id);
+          return `<button class="search-item" data-add="${c.id}" ${ya ? 'disabled' : ''}>
+            <img src="${c.thumb}" alt="" width="20" height="20" loading="lazy" />
+            <span class="si-name">${c.name}</span>
+            <span class="si-symbol">${c.symbol}</span>
+            <span class="si-right">${ya ? 'ya en el radar' : (c.rank ? '#' + c.rank : '')}</span>
+          </button>`;
+        }).join('');
+        results.querySelectorAll('[data-add]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            assets.push(btn.dataset.add);
+            saveList();
+            closePanel();
+            load();
+          });
+        });
+      } catch (e) {
+        results.innerHTML = `<div class="search-hint err">${e.message}</div>`;
+      }
+    }, 400);
+
+    input.addEventListener('input', doSearch);
+  }
+
+  // ---------- Carga ----------
+
+  async function load() {
+    refreshBtn.disabled = true;
+    bannerEl.innerHTML = '';
+    grid.innerHTML = assets.map(skeletonHTML).join('') + addCardHTML();
+    wireAddCard();
+    liveDot.classList.add('stale');
+
+    if (!assets.length) {
+      statusEl.textContent = 'Radar vacío — agrega un activo';
+      liveDot.classList.add('stale');
+      refreshBtn.disabled = false;
+      return;
+    }
+
+    try {
+      const results = await MarketData.loadAssets(assets, msg => statusEl.textContent = msg);
+      lastResults = results;
+      grid.innerHTML = results.map(cardHTML).join('') + addCardHTML();
+      grid.querySelectorAll('.card:not(.add-card)').forEach(wireCard);
+      wireAddCard();
+      const stale = MarketData.wasStale && MarketData.wasStale();
+      if (stale) {
+        bannerEl.innerHTML = `<div>Mostrando datos guardados — CoinGecko no respondió (límite de peticiones). Presiona Actualizar en ~1 minuto.</div>`;
+        statusEl.textContent = 'Datos en caché';
+        liveDot.classList.add('stale');
+      } else {
+        statusEl.textContent = `Actualizado ${new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}`;
+        liveDot.classList.remove('stale');
+      }
+    } catch (e) {
+      // Si tenemos una carga previa exitosa, la mantenemos en pantalla
+      if (lastResults) {
+        grid.innerHTML = lastResults.filter(r => assets.includes(r.id)).map(cardHTML).join('') + addCardHTML();
+        grid.querySelectorAll('.card:not(.add-card)').forEach(wireCard);
+        wireAddCard();
+        statusEl.textContent = 'Datos previos';
+      } else {
+        grid.innerHTML = addCardHTML();
+        wireAddCard();
+        statusEl.textContent = 'Sin datos';
+      }
+      bannerEl.innerHTML = `<div>${e.message}</div>`;
+    } finally {
+      refreshBtn.disabled = false;
+    }
+  }
+
+  refreshBtn.addEventListener('click', load);
+  load();
+
+  return { load };
+})();
+
+</script>
+</body>
+</html>
